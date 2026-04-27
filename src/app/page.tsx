@@ -23,7 +23,7 @@ export default function Home() {
             Upload your property agreement and let AI flag risky clauses in plain English — before you sign anything you'll regret.
           </p>
           <div className="mt-10 flex justify-center gap-4">
-            <a href="#" className="rounded-full bg-zinc-900 px-6 py-3 text-sm font-medium text-white hover:bg-zinc-700">
+            <a href="/analyze" className="rounded-full bg-zinc-900 px-6 py-3 text-sm font-medium text-white hover:bg-zinc-700">
               Analyze my agreement
             </a>
             <a href="#" className="rounded-full border border-zinc-300 px-6 py-3 text-sm font-medium hover:bg-zinc-50">
