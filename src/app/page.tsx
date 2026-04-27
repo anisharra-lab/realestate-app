@@ -1,3 +1,4 @@
+import Link from "next/link";
 import StorageStatus from "@/components/StorageStatus";
 
 export default function Home() {
@@ -26,9 +27,9 @@ export default function Home() {
             <a href="#" className="rounded-full bg-zinc-900 px-6 py-3 text-sm font-medium text-white hover:bg-zinc-700">
               Analyze my agreement
             </a>
-            <a href="#" className="rounded-full border border-zinc-300 px-6 py-3 text-sm font-medium hover:bg-zinc-50">
+            <Link href="/listings" className="rounded-full border border-zinc-300 px-6 py-3 text-sm font-medium hover:bg-zinc-50">
               Browse properties
-            </a>
+            </Link>
           </div>
         </section>
 
