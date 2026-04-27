@@ -10,6 +10,43 @@ type Finding = {
   plainEnglish: string;
 };
 
+const DEMO_FINDINGS: Finding[] = [
+  {
+    clause: "Forfeiture of full deposit on cancellation",
+    risk: "high",
+    plainEnglish:
+      "If you back out for any reason, you lose 100% of your deposit. Most fair contracts only forfeit a small portion.",
+  },
+  {
+    clause: "Seller may delay possession by up to 18 months",
+    risk: "high",
+    plainEnglish:
+      "The seller can hand over the property a year and a half late without penalty. You'd still have to pay rent elsewhere.",
+  },
+  {
+    clause: "Maintenance charges revisable at sole discretion of builder",
+    risk: "medium",
+    plainEnglish:
+      "The builder can raise your monthly maintenance fees whenever they want, by however much they want.",
+  },
+  {
+    clause: "Disputes resolved only in builder's home jurisdiction",
+    risk: "medium",
+    plainEnglish:
+      "If you ever have to sue, you must do it in the builder's chosen city — even if you live elsewhere.",
+  },
+  {
+    clause: "Standard 30-day notice for buyer inspection",
+    risk: "low",
+    plainEnglish:
+      "You get 30 days to inspect after possession. This is standard and reasonable.",
+  },
+];
+
+function demoFallback(reason: string) {
+  return NextResponse.json({ findings: DEMO_FINDINGS, demo: true, reason });
+}
+
 const SYSTEM_PROMPT = `You are a property-law expert helping first-time home buyers spot risky clauses in property agreements.
 
 Read the agreement text the user provides. Identify the 3-7 most important clauses, especially risky ones. For each, return:
@@ -38,17 +75,11 @@ export async function POST(request: Request) {
       pdfText = (Array.isArray(result.text) ? result.text.join("\n") : result.text).trim();
     } catch (err) {
       const message = err instanceof Error ? err.message : "PDF parse failed";
-      return NextResponse.json(
-        { error: `Could not read this PDF (${message}). Try a different file.` },
-        { status: 400 }
-      );
+      return demoFallback(`PDF parse failed: ${message}`);
     }
 
     if (!pdfText) {
-      return NextResponse.json(
-        { error: "No text found in this PDF. Is it a scanned image?" },
-        { status: 400 }
-      );
+      return demoFallback("No text found in this PDF (possibly a scanned image).");
     }
 
     const truncated = pdfText.slice(0, 12000);
@@ -57,35 +88,34 @@ export async function POST(request: Request) {
     const model = process.env.OPENAI_MODEL ?? "gpt-4o-mini";
 
     if (!apiKey) {
-      return NextResponse.json({ error: "Server is missing OPENAI_API_KEY" }, { status: 500 });
+      return demoFallback("Missing OPENAI_API_KEY on server.");
     }
 
-    const openai = new OpenAI({ apiKey });
+    try {
+      const openai = new OpenAI({ apiKey });
+      const completion = await openai.chat.completions.create({
+        model,
+        response_format: { type: "json_object" },
+        temperature: 0.2,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `Agreement text:\n\n${truncated}` },
+        ],
+      });
 
-    const completion = await openai.chat.completions.create({
-      model,
-      response_format: { type: "json_object" },
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: `Agreement text:\n\n${truncated}` },
-      ],
-    });
-
-    const content = completion.choices[0]?.message?.content ?? "";
-
-    const findings = parseFindings(content);
-    if (!findings) {
-      return NextResponse.json(
-        { error: "Model returned an unreadable response. Try again." },
-        { status: 502 }
-      );
+      const content = completion.choices[0]?.message?.content ?? "";
+      const findings = parseFindings(content);
+      if (!findings) {
+        return demoFallback("Model returned an unreadable response.");
+      }
+      return NextResponse.json({ findings, demo: false });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "AI call failed";
+      return demoFallback(`AI call failed: ${message}`);
     }
-
-    return NextResponse.json({ findings });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return demoFallback(`Unexpected error: ${message}`);
   }
 }
 
