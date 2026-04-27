@@ -7,14 +7,14 @@ export default function AnalyzePage() {
   const [file, setFile] = useState<File | null>(null);
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [demo, setDemo] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const picked = event.target.files?.[0];
     if (picked) {
       setFile(picked);
       setFindings(null);
-      setDemo(false);
+      setError(null);
     }
   }
 
@@ -22,26 +22,21 @@ export default function AnalyzePage() {
     if (!file) return;
     setLoading(true);
     setFindings(null);
-    setDemo(false);
+    setError(null);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
       const response = await fetch("/api/analyze", { method: "POST", body: formData });
       const data = await response.json();
-      setFindings(data.findings as Finding[]);
-      setDemo(Boolean(data.demo));
+
+      if (data.demo) {
+        setError("The AI service is currently unavailable. Please try again later.");
+      } else {
+        setFindings(data.findings as Finding[]);
+      }
     } catch {
-      // Network error — show demo data so the UI never breaks during a demo
-      setFindings([
-        {
-          clause: "Forfeiture of full deposit on cancellation",
-          risk: "high",
-          plainEnglish:
-            "If you back out for any reason, you lose 100% of your deposit. Most fair contracts only forfeit a small portion.",
-        },
-      ]);
-      setDemo(true);
+      setError("Could not reach the server. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -86,13 +81,14 @@ export default function AnalyzePage() {
           {loading ? "Analyzing…" : "Analyze"}
         </button>
 
+        {error && (
+          <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
         {findings && (
           <section className="mt-12">
-            {demo && (
-              <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                Showing sample findings — the AI service is unavailable right now, so these are illustrative only.
-              </div>
-            )}
             <h2 className="text-2xl font-bold">Findings ({findings.length})</h2>
             <ul className="mt-6 space-y-4">
               {findings.map((finding, index) => (
